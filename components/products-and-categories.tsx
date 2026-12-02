@@ -5,6 +5,7 @@ import { useUserWallet } from "../app/utils/get-wallet";
 import { PurchaseConfirmModal } from "./product-confirm-modal";
 import useRateStore from "../app/stores/conversion-store";
 import useWalletStore from "../app/stores/wallet-stores";
+import { getMailPriceInNaira, isMailCategory } from "../app/utils/markup-price";
 
 type Product = {
   id: string;
@@ -42,6 +43,7 @@ const ProductsAndCategories: React.FC<Props> = ({
 
   /** --------------------------------------------------
    * Convert product prices using `rate`
+   * Mail accounts are additionally marked up (see app/utils/markup-price.ts)
    * -------------------------------------------------- */
   const convertedPrices = useMemo(() => {
     if (!categories) return {};
@@ -49,15 +51,21 @@ const ProductsAndCategories: React.FC<Props> = ({
     const prices: Record<string, string> = {};
 
     categories.forEach((category) => {
+      const mailCategory = isMailCategory(category.name);
+
       category.products.forEach((product) => {
         if (product.source === "internal") {
           // Internal products are already in Naira
           prices[product.id] = Number(product.price).toFixed(2);
         } else if (rate) {
-          // External products need conversion and markup
-          const base = Number(product.price) * rate;
-          const markup = base * 0.65;
-          prices[product.id] = (base + markup).toFixed(2);
+          // External products are converted with the rate first
+          const usdPrice = Number(product.price);
+          const base = usdPrice * rate;
+          const markedUp = mailCategory
+            ? getMailPriceInNaira(usdPrice, rate)
+            : base + base * 0.65;
+
+          prices[product.id] = markedUp.toFixed(2);
         }
       });
     });
